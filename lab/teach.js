@@ -5,17 +5,18 @@ function resume(){
   try {
     const item=JSON.parse(localStorage.getItem(KEY))
     if(item && Number.isInteger(item.n) && item.w?.length===64)
-      return new swimmer.Swim(item.n,new Float32Array(item.w))
+      return new swimmer.Swim(item.n,new Float32Array(item.w),new Float32Array(item.calls||[]))
   } catch { $('store').textContent='此窗口内有效。' }
   return fresh()
 }
 const fish=resume()
-let lastSaved=fish.samples
+const revision=()=>[fish.samples,fish.attempts,fish.answered,fish.declined,fish.quiet].join('/')
+let lastSaved=revision()
 function save(){
-  if(fish.samples===lastSaved)return
+  if(revision()===lastSaved)return
   try {
-    localStorage.setItem(KEY,JSON.stringify({n:fish.samples,w:Array.from(fish.weights())}))
-    lastSaved=fish.samples
+    localStorage.setItem(KEY,JSON.stringify({n:fish.samples,w:Array.from(fish.weights()),calls:Array.from(fish.repertoire())}))
+    lastSaved=revision()
   } catch { $('store').textContent='浏览器未允许保存，关闭后重置。' }
 }
 const timer=setInterval(save,1800)
@@ -29,7 +30,7 @@ for(let i=0;i<82;i++){
   t.style.cssText='height:'+d+'px;width:'+d+'px;left:'+random()*100+'%;top:'+random()*100+'%;opacity:'+(random()*.5+.14)
   $('dust').appendChild(t)
 }
-const replies=['自在巡游','靠近你','跟你歪头','跟着你的手','让开一点','缩进深处','接着游','正在小憩','向你游来']
+const replies=['自在巡游','靠近你','跟你歪头','跟着你的手','让开一点','缩进深处','接着游','正在小憩','向你游来','它在邀请你','它在等你','它又这样游了','它记住了','它给你留了些空间']
 function place(e) {
   advanceTo(performance.now())
   const {left,top,width,height}=water.getBoundingClientRect()
@@ -66,6 +67,14 @@ function disconnect(){
 document.addEventListener('visibilitychange',disconnect)
 addEventListener('blur',disconnect)
 $('reset').onclick=()=>{$('range').value=136;$('tilt').value=0;disconnect()}
+let canAnswer=false, offeredAt=0, lastCalls=fish.attempts, lastYes=fish.answered, lastQuiet=fish.quiet
+let feedback='', feedbackUntil=0
+$('reply').onclick=()=>{
+  advanceTo(performance.now())
+  if(!fish.inviting || !canAnswer)return
+  fish.wake()
+  save()
+}
 function draw(){
   render(row)
   const now=performance.now()
@@ -76,10 +85,29 @@ function draw(){
   }
   if(previous!==fish.samples){pulse=now;previous=fish.samples}
   const set=(id,s)=>{if($(id).textContent!==s)$(id).textContent=s}
-  set('measure','已学习 '+fish.samples+' 次')
-  set('action',replies[row[13]]||'自在巡游')
-  set('hint',row[13]===7?'轻点水面叫醒它':row[13]===6?'松开了，它还在沿着学到的方向游':current!==null?'继续移动，多示范几次':'按住水面画圈，松手看它接着游')
-  set('scene',pulse>0 && now-pulse<320?'正在学习':fish.samples?'记得你的动作':'等待示范')
+  if(lastCalls!==fish.attempts){
+    lastCalls=fish.attempts;offeredAt=row[11];feedbackUntil=0
+    save()
+  }
+  if(lastYes!==fish.answered || lastQuiet!==fish.quiet){
+    feedback=lastYes<fish.answered?'它记住了你回应的游法':'它游开了，等一会儿再来'
+    feedbackUntil=fish.attempts?now+2300:0
+    lastYes=fish.answered;lastQuiet=fish.quiet;save()
+  }
+  const inviting=fish.inviting, state=row[13]
+  canAnswer=inviting&&row[11]-offeredAt>.48
+  water.classList.toggle('invite',inviting)
+  $('reply').disabled=!canAnswer
+  set('reply',canAnswer?'回应它':inviting?'它游过来了':'等它打招呼')
+  set('calls','邀请 '+fish.attempts+' 次 · 回应 '+fish.answered+' 次')
+  set('learn','动作学习 '+fish.samples+' 次')
+  set('action',now<feedbackUntil?feedback:replies[state]||'自在巡游')
+  const hint=inviting?(canAnswer?'按住水面半秒，或点「回应它」':'它正游向你，等它靠近'):
+    state===7?'轻点水面叫醒它':state===6?'松开了，它还在沿着学到的方向游':
+    current!==null?'继续移动，多示范几次':now<feedbackUntil?'你可以继续教它，或静静陪它一会儿':
+    state===13?'等你想玩了，再教它画个圈':fish.attempts?'按住画圈教它游泳，也可以等它再来':'静静看几秒，让它先来找你'
+  set('hint',hint)
+  set('scene',inviting?'主动招呼':pulse>0 && now-pulse<320?'正在学习':fish.samples?'记得你的动作':'静静陪伴')
   set('meters',($('range').value/100).toFixed(2)+' m')
   set('degrees',$('tilt').value+'°')
 }
@@ -90,7 +118,10 @@ function advanceTo(now) {
   last=now
   const range=$('range').value/100, roll=Number($('tilt').value)
   if(delta>.22 || document.hidden){
-    row=fish.step(1/60,false,false,0,0,range,roll)
+    // A slow canvas can temporarily block a stationary slider. Pause the clock
+    // instead of ending a call. Never bridge lost input or an inactive window.
+    if(current!==null || document.hidden || delta>1)
+      row=fish.step(1/60,false,false,0,0,range,roll)
     return
   }
   const n=Math.ceil(delta*60)
@@ -135,6 +166,6 @@ $('clear').onclick=()=>{
    delay=setTimeout(cancelForget,3200);return
  }
  clearTimeout(delay)
- fish.forget();pulse=0;previous=0;cancelForget();save();probe()
+ disconnect();fish.forget();pulse=0;previous=0;feedbackUntil=0;cancelForget();save();probe()
 }
 start().then(()=>{requestAnimationFrame(tick)}).catch(e=>{console.error(e);$('sorry').hidden=false})

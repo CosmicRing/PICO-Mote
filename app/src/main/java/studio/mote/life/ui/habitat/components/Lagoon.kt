@@ -57,6 +57,7 @@ private class Swimming(body: Entity, private val grain: Entity) {
     private var visible = false
     private var blink = 1f
     private var report = -30f
+    private var lastCalls: InvitationMemory? = null
 
     init {
         grain.enabled = false
@@ -71,7 +72,7 @@ private class Swimming(body: Entity, private val grain: Entity) {
         val hide = life.motion == Motion.HIDE || life.encounter.reply == Reply.STARTLE
         val breath = sin(phase * .5f)
         val beat = sin(phase) * (if (rest) 4f else 15f) + if (hide) -29f else 0f
-        val pulse = 1f + .085f * sin(phase * 1.5f) + if (life.motion == Motion.EAT) .13f else 0f
+        val pulse = 1f + life.invitation.glint + .085f * sin(phase * 1.5f) + if (life.motion == Motion.EAT) .13f else 0f
         val bank = life.vx * -30f + life.tilt
         pose.setPosition(Vector3(life.x, life.y + .005f * breath, life.z))
         pose.setEulerAngles(EulerAngles(-life.vy * 34f + 3f * breath, life.vx * 93f, bank))
@@ -97,9 +98,15 @@ private class Swimming(body: Entity, private val grain: Entity) {
                 LifeUseCase.FEED_Y + .009f * sin(5*t), LifeUseCase.FEED_Z + .034f))
             grainPose.setEulerAngles(EulerAngles(0f, 80f * t, 42f * t))
         }
+        val calls = life.memory.invitations
+        if (calls !== lastCalls) {
+            lastCalls = calls
+            Log.i("Mote", "invitations=${calls.attempts} answered=${calls.answered} " +
+                "space=${calls.declined} quiet=${calls.quiet} repeated=${life.invitation.repeated}")
+        }
         if (t - report >= 30f) {
             report = t
-            Log.i("Mote", "scene t=$t state=${life.motion} meals=${life.memory.left}+${life.memory.right} returns=${life.memory.returns} samples=${life.encounter.samples}")
+            Log.i("Mote", "scene t=$t state=${life.motion} meals=${life.memory.left}+${life.memory.right} returns=${life.memory.returns} samples=${life.encounter.samples} calls=${life.invitation.book.attempts} replies=${life.invitation.book.answered}")
         }
     }
 }

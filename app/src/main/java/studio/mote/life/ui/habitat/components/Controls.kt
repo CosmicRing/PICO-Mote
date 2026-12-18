@@ -79,10 +79,15 @@ fun Journal(state: HabitatUiState, forget: () -> Unit) {
                 Text(text = it, color = colors.interaction, style = type.titleMedium)
             }
         }
-        if (state.samples > 0) {
+        val calls = m.invitations
+        if (state.samples > 0 || calls.attempts > 0) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically) {
-                Text(text = "动作学习 · ${state.samples} 次", color = colors.interaction, style = type.bodyLarge)
+                Column {
+                    Text(text = "动作学习 · ${state.samples} 次", color = colors.interaction, style = type.bodyLarge)
+                    if (calls.attempts > 0) Text(text = "邀请 ${calls.attempts} 次 · 回应 ${calls.answered} 次",
+                        color = colors.labelPrimary, style = type.titleMedium)
+                }
                 Button(onClick = { if (checking) forget(); checking = !checking }) {
                     Text(text = if (checking) "确认忘记" else "忘记动作")
                 }
@@ -93,7 +98,9 @@ fun Journal(state: HabitatUiState, forget: () -> Unit) {
         }
         Text(text = when {
             state.warning.isNotEmpty() -> state.warning
-            Room.open -> "伸掌画几圈，再收手，看它怎么接着游。"
+            checking -> "将清除游法和邀请记忆，保留进食记录。"
+            Room.open && state.status in listOf("邀请你", "再游一次", "等你回应") -> "它在等你。伸出手掌，或轻点它。"
+            Room.open -> "安静看一会儿，或伸手教它画圈。"
             state.samples > 0 -> "打开动作感应，换个方向教它。"
             else -> state.tip
         }, color = colors.labelPrimary, style = type.bodyLarge)

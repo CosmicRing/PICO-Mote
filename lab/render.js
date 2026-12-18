@@ -75,10 +75,12 @@ async function start(){
   gl.viewport(0,0,W,H);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
   const [r,roll,hand,hy,x,y,z,vx,vy,tilt,phase,t]=row
   const b=sin(phase*.5),flap=sin(phase)*(row[13]===7?4:15)+(row[13]===5?-29:0),bank=-vx*30+tilt
-  const blink=row[13]===7?.065:min(1,max(.07,abs(t%4.13-3.8)*10)),pulse=1+.085*sin(phase*1.5)
+  const blink=row[13]===7?.065:min(1,max(.07,abs(t%4.13-3.8)*10)),pulse=1+(row[14]||0)+.085*sin(phase*1.5)
   const s=min(3.05,1.94*W/H)
   gl.uniform1f(un.aspect,W/H);gl.uniform1f(un.breath,1+.026*b);gl.uniform1f(un.scale,s)
   gl.uniform3f(un.root,x,y+.005*b-.023,z);gl.uniform3f(un.rot,-vy*34+3*b,vx*93,bank)
+  $('rings').style.left=(50+x*s*50*H/W)+'%'
+  $('rings').style.top=(50-y*s*50)+'%'
   $('glow').style.background='radial-gradient(ellipse at '+(50+x*s*50*H/W)+'% '+(50-y*s*50)+'%,#79fffa2b,transparent 44%)'
   for(const p of parts){
    const name=p.name

@@ -8,7 +8,7 @@ enum class Reef(val sign: Int, val title: String) {
 
 enum class Motion(val words: String) {
     CRUISE("自在巡游"), HUNT("正在觅食"), FULL("正在消化"), EAT("吃到了"),
-    TURN("回访空礁"), GREET("向你游来"), HIDE("受惊躲避"), REST("正在小憩"), RESPOND("回应动作")
+    TURN("回访空礁"), GREET("向你游来"), HIDE("受惊躲避"), REST("正在小憩"), RESPOND("回应动作"), INVITE("邀请你"), YIELD("留点空间")
 }
 
 /** The trace is recent evidence. Lifetime meal totals never override it. */
@@ -16,7 +16,8 @@ data class Memory(
     val born: Long, val saved: Long = born, val left: Int = 0, val right: Int = 0,
     val returns: Int = 0, val trace: Float = 0f, val fullness: Float = .16f,
     val fatigue: Float = 0f, val trust: Float = .25f, val note: String = "今天第一次见面。",
-    val skill: SkillMemory = SkillMemory()
+    val skill: SkillMemory = SkillMemory(),
+    val invitations: InvitationMemory = InvitationMemory()
 ) {
     val favorite: Reef? get() = when {
         abs(trace) < 1.55f -> null

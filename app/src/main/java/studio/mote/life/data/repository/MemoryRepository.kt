@@ -1,6 +1,7 @@
 package studio.mote.life.data.repository
 
 import android.content.SharedPreferences
+import studio.mote.life.domain.model.InvitationCodec
 import studio.mote.life.domain.model.Memory
 import studio.mote.life.domain.model.SkillMemory
 
@@ -18,7 +19,8 @@ class LocalMemoryRepository(private val p: SharedPreferences) : MemoryRepository
             p.getFloat("trace", 0f), p.getFloat("full", .16f),
             p.getFloat("fatigue", 0f), p.getFloat("trust", .25f),
             p.getString("note", null).orEmpty(),
-            SkillMemory.decode(runCatching { p.getString("motionV1", null) }.getOrNull())
+            SkillMemory.decode(runCatching { p.getString("motionV1", null) }.getOrNull()),
+            invitations = InvitationCodec.decode(runCatching { p.getString("invitationsV1", null) }.getOrNull())
         )
     }
 
@@ -27,6 +29,7 @@ class LocalMemoryRepository(private val p: SharedPreferences) : MemoryRepository
             .putInt("left", m.left).putInt("right", m.right).putInt("returns", m.returns)
             .putFloat("trace", m.trace).putFloat("full", m.fullness)
             .putFloat("fatigue", m.fatigue).putFloat("trust", m.trust)
-            .putString("note", m.note).putString("motionV1", m.skill.encode()).apply()
+            .putString("note", m.note).putString("motionV1", m.skill.encode())
+            .putString("invitationsV1", InvitationCodec.encode(m.invitations)).apply()
     }
 }

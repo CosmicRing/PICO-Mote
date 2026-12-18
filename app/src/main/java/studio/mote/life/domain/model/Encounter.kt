@@ -7,7 +7,11 @@ import kotlin.math.exp
 data class Posture(
     val range: Float, val facing: Float, val roll: Float, val lateral: Float,
     val height: Float, val palmX: Float? = null, val palmY: Float = 0f
-)
+) {
+    internal fun usable(dt: Float) = range in .1f..10f && roll.isFinite() && facing.isFinite() &&
+        lateral.isFinite() && height.isFinite() && palmX?.isFinite() != false && palmY.isFinite() &&
+        dt in .00001f..0.08f
+}
 
 enum class Reply(val label: String) {
     NONE(""), APPROACH("靠近你"), MIRROR("跟你歪头"), HAND("跟着你的手"),
@@ -47,10 +51,7 @@ class Encounter(initial: SkillMemory = SkillMemory()) {
 
     fun update(p: Posture?, seconds: Float, trust: Float) {
         learning = 0f
-        if (p == null || p.range !in .1f..10f || !p.roll.isFinite() ||
-            !p.facing.isFinite() || !p.lateral.isFinite() || !p.height.isFinite() ||
-            p.palmX?.isFinite() == false || !p.palmY.isFinite() ||
-            seconds !in .00001f..0.08f) {
+        if (p == null || !p.usable(seconds)) {
             model.release()
             wasHand = false
             retreatDistance = 0f
