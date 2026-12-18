@@ -8,7 +8,7 @@ enum class Reef(val sign: Int, val title: String) {
 
 enum class Motion(val words: String) {
     CRUISE("自在巡游"), HUNT("正在觅食"), FULL("正在消化"), EAT("吃到了"),
-    TURN("回访空礁"), GREET("向你游来"), HIDE("受惊躲避"), REST("正在小憩")
+    TURN("回访空礁"), GREET("向你游来"), HIDE("受惊躲避"), REST("正在小憩"), RESPOND("回应动作")
 }
 
 /** The trace is recent evidence. Lifetime meal totals never override it. */

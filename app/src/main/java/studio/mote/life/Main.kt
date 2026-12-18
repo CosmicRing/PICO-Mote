@@ -9,11 +9,16 @@ import com.pico.spatial.ui.platform.resize.ContainerResizeType
 import studio.mote.life.ui.habitat.HabitatScreen
 import studio.mote.life.ui.habitat.JOURNAL
 import studio.mote.life.ui.theme.moteColors
+import studio.mote.life.ui.habitat.components.ROOM
+import studio.mote.life.ui.habitat.components.RoomStage
 
 fun mainApp(scope: SpatialAppScope) =
     with(scope) {
         DefaultWindowContainer {
             PicoTheme(colorScheme = moteColors()) { HabitatScreen() }
+        }
+        Stage(id = ROOM) {
+            PicoTheme(colorScheme = moteColors()) { RoomStage() }
         }
         WindowContainer(
             id = JOURNAL, form = Form.Planar,

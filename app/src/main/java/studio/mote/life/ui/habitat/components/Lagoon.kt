@@ -66,11 +66,11 @@ private class Swimming(body: Entity, private val grain: Entity) {
         val t = life.time
         phase = (phase + dt * life.wingRate) % 6.2831855f
         val rest = life.motion == Motion.REST
-        val hide = life.motion == Motion.HIDE
+        val hide = life.motion == Motion.HIDE || life.encounter.reply == Reply.STARTLE
         val breath = sin(phase * .5f)
         val beat = sin(phase) * (if (rest) 4f else 15f) + if (hide) -29f else 0f
         val pulse = 1f + .085f * sin(phase * 1.5f) + if (life.motion == Motion.EAT) .13f else 0f
-        val bank = life.vx * -30f
+        val bank = life.vx * -30f + life.encounter.tilt
         pose.setPosition(Vector3(life.x, life.y + .005f * breath, life.z))
         pose.setEulerAngles(EulerAngles(-life.vy * 34f + 3f * breath, life.vx * 93f, bank))
         pose.setScaleVector(Vector3(1f, 1f + .026f * breath, 1f))
@@ -133,6 +133,9 @@ fun Lagoon(model: HabitatViewModel, open: () -> Unit) {
                     content.addEntity(root)
                     return root
                 }
+                val origin = Entity()
+                resources.roots.add(origin)
+                content.addEntity(origin)
                 val body = add("mote")
                 body.components.set(CollisionComponent(listOf(ShapeResource.createSphere(.111f)), PhysicsMaterialResource()))
                 body.components.set(InteractableComponent())
@@ -147,7 +150,7 @@ fun Lagoon(model: HabitatViewModel, open: () -> Unit) {
                 }
                 resources.frames = content.subscribe(SceneEvents.Update::class.java) { event ->
                     val dt = event.deltaTime.coerceIn(0f, .12f)
-                    model.advance(dt)
+                    model.advance(dt, Room.read(origin), Room.open)
                     swim.draw(model.life, dt)
                 }
             } catch (cancelled: CancellationException) {

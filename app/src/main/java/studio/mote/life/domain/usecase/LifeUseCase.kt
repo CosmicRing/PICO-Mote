@@ -5,6 +5,22 @@ import kotlin.math.*
 
 /** Integrates motion in metres and seconds. Reward is earned at contact, never on button press. */
 class LifeUseCase(initial: Memory) {
+    val encounter = Encounter()
+    private var modeOn = false
+    private var hasPose = false
+    fun sense(p: Posture?, dt: Float, enabled: Boolean) {
+        modeOn = enabled
+        hasPose = p != null
+        // Only learn from gestures when free to respond. A meal or a nap takes priority.
+        val available = enabled && !sleeping && food == null && time - fedAt > 1.7f &&
+            time >= frightenedUntil && time - touched > 1.65f
+        encounter.update(if (available) p else null, dt, memory.trust)
+        if (encounter.learning != 0f) {
+            memory = memory.copy(trust = (memory.trust + encounter.learning).coerceIn(0f, 1f),
+                note = if (encounter.learning > 0f) "你们一起停留了一会儿。" else "你退开时，它也停了下来。")
+        }
+    }
+
     var memory = initial
         private set
     var motion = Motion.CRUISE
@@ -42,6 +58,9 @@ class LifeUseCase(initial: Memory) {
         messageUntil > time -> message
         motion == Motion.HUNT -> "游向" + food?.title.orEmpty()
         motion == Motion.TURN -> "回访" + visiting?.title.orEmpty()
+        motion == Motion.RESPOND -> encounter.reply.label
+        modeOn && !hasPose -> "等待追踪"
+        modeOn && motion == Motion.CRUISE -> "试试歪头"
         else -> motion.words
     }
     val wingRate get() = when (motion) {
@@ -114,9 +133,11 @@ class LifeUseCase(initial: Memory) {
         motion = when {
             time < frightenedUntil -> Motion.HIDE
             time - touched < 1.65f -> Motion.GREET
+            encounter.reply == Reply.STARTLE || encounter.reply == Reply.BACK -> Motion.RESPOND
             sleeping -> Motion.REST
             food != null -> Motion.HUNT
             time - fedAt < 1.7f -> Motion.EAT
+            encounter.reply != Reply.NONE -> Motion.RESPOND
             visiting != null -> Motion.TURN
             appetite > .79f -> Motion.FULL
             else -> Motion.CRUISE
@@ -128,6 +149,17 @@ class LifeUseCase(initial: Memory) {
         val ty: Float
         val tz: Float
         when (motion) {
+            Motion.RESPOND -> {
+                if (encounter.reply == Reply.STARTLE || encounter.reply == Reply.BACK) {
+                    tx = -.06f * cos(phase)
+                    ty = .074f
+                    tz = -.115f
+                } else {
+                    tx = encounter.x
+                    ty = encounter.y
+                    tz = encounter.depth
+                }
+            }
             Motion.HUNT, Motion.TURN -> { tx = side * REEF_X; ty = FEED_Y; tz = FEED_Z }
             Motion.HIDE -> { tx = -.065f * cos(phase); ty = .108f; tz = -.117f }
             Motion.GREET -> { tx = .016f * sin(phase); ty = .05f; tz = .127f + .066f * memory.trust }
@@ -143,6 +175,7 @@ class LifeUseCase(initial: Memory) {
         // Near-critical damping gives the animal inertia without teleporting on reversal.
         val speed = when (motion) {
             Motion.HIDE -> 6.8f
+            Motion.RESPOND -> if (encounter.reply == Reply.STARTLE) 7.8f else 4.2f
             Motion.REST -> 1.65f
             Motion.HUNT -> 3.45f
             else -> 2.75f

@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import studio.mote.life.data.repository.MemoryRepository
 import studio.mote.life.domain.model.Memory
+import studio.mote.life.domain.model.Posture
 import studio.mote.life.domain.usecase.LifeUseCase
 
 class HabitatViewModel(
@@ -45,9 +46,10 @@ class HabitatViewModel(
     }
 
     // Called directly on the Spatial scene update, bypassing Compose for motion.
-    fun advance(dt: Float) {
+    fun advance(dt: Float, posture: Posture? = null, room: Boolean = false) {
         if (!active) return
         val last = life.memory
+        life.sense(posture, dt, room)
         life.step(dt)
         val changed = last !== life.memory
         if (changed || life.time - savedAt > 8f) persist()
@@ -61,4 +63,3 @@ class HabitatViewModel(
         if (active) persist()
     }
 }
-
