@@ -38,6 +38,9 @@ internal class Sensors {
     private var active = false
     private var ready = false
     private var failed = false
+    private var centerRef: Vector3? = null
+    private var axisRef: Vector3? = null
+    private var lastHand = -1
 
     fun start() {
         if (active) return
@@ -50,6 +53,9 @@ internal class Sensors {
         if (!active) return
         active = false
         ready = false
+        centerRef = null
+        axisRef = null
+        lastHand = -1
         runCatching { hands.stop() }
         runCatching { hmd.stop() }
     }
@@ -61,6 +67,16 @@ internal class Sensors {
             // A null reference means the entity's own container. Route through the Stage
             // entity explicitly before converting into the movable volume's local axes.
             fun local(p: Vector3) = origin.convertPositionFrom(source.convertPositionFrom(p, null), source)
+            // Never teach a gesture by translating, rotating or resizing the volume.
+            val centerNow = source.convertPositionFrom(Vector3(0f, 0f, 0f), origin)
+            val axisNow = source.convertPositionFrom(Vector3(0f, 0f, -.6f), origin)
+            val moved = centerRef?.let { (centerNow - it).length() > .012f } == true ||
+                axisRef?.let { (axisNow - it).length() > .012f } == true
+            if (centerRef == null || moved) {
+                centerRef = centerNow
+                axisRef = axisNow
+                if (moved) return null
+            }
             val sample = hmd.latestData.hmdPose
             val eye = local(sample.position)
             val rotation = origin.convertRotationFrom(source.convertRotationFrom(sample.rotation, null), source)
@@ -69,18 +85,24 @@ internal class Sensors {
             if (range < .05f) return null
             val cosine = -Vector3.dot(direction, eye) / range
             var palm: Vector3? = null
+            var side = -1
             if (hands.state == DataProvider.State.STARTED) {
                 val data = hands.latestData
-                for (hand in listOfNotNull(data.left, data.right)) {
+                for (index in 0..1) {
+                    val hand = (if (index == 0) data.left else data.right) ?: continue
                     val center = local(hand[HandJoint.Index.PALM].position)
                     val tip = local(hand[HandJoint.Index.INDEX_TIP].position)
                     val ahead = Vector3.dot(center - eye, direction)
                     if (ahead in .24f..1.05f && (tip - center).length() > .077f &&
-                        center.y > eye.y - .48f && (palm == null || center.length() < palm.length())) {
+                        center.y > eye.y - .48f && (palm == null || index == lastHand || (side != lastHand && center.length() < palm.length()))) {
                         palm = center
+                        side = index
                     }
                 }
             }
+            val switched = lastHand != -1 && side != -1 && lastHand != side
+            lastHand = side
+            if (switched) return null
             if (!ready) {
                 ready = true
                 Log.i("Mote", "Room tracking active, hands=" + hands.state)

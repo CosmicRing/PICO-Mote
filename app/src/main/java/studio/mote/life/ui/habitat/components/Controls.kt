@@ -61,11 +61,12 @@ fun Controls(state: HabitatUiState, onEvent: (HabitatEvent) -> Unit, open: () ->
 }
 
 @Composable
-fun Journal(state: HabitatUiState) {
+fun Journal(state: HabitatUiState, forget: () -> Unit) {
+    var checking by remember { mutableStateOf(false) }
     val m = state.memory
     val colors = PicoTheme.colorScheme
     val type = PicoTheme.typography
-    Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.SpaceBetween) {
+    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.SpaceBetween) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
             Text(text = "观察手记", color = colors.labelPrimary, style = type.headlineSmall)
@@ -78,6 +79,23 @@ fun Journal(state: HabitatUiState) {
                 Text(text = it, color = colors.interaction, style = type.titleMedium)
             }
         }
-        Text(text = if (Room.open) "面向小鳐，轻轻歪头，或在身前伸出手掌。快速凑近时它会躲开。" else state.tip, color = colors.labelPrimary, style = type.bodyLarge)
+        if (state.samples > 0) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(text = "动作学习 · ${state.samples} 次", color = colors.interaction, style = type.bodyLarge)
+                Button(onClick = { if (checking) forget(); checking = !checking }) {
+                    Text(text = if (checking) "确认忘记" else "忘记动作")
+                }
+            }
+        }
+        LaunchedEffect(checking) {
+            if (checking) { kotlinx.coroutines.delay(3500); checking = false }
+        }
+        Text(text = when {
+            state.warning.isNotEmpty() -> state.warning
+            Room.open -> "伸掌画几圈，再收手，看它怎么接着游。"
+            state.samples > 0 -> "打开动作感应，换个方向教它。"
+            else -> state.tip
+        }, color = colors.labelPrimary, style = type.bodyLarge)
     }
 }

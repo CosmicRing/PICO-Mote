@@ -5,7 +5,11 @@ import kotlin.math.*
 
 /** Integrates motion in metres and seconds. Reward is earned at contact, never on button press. */
 class LifeUseCase(initial: Memory) {
-    val encounter = Encounter()
+    val encounter = Encounter(initial.skill)
+    fun forgetMotion() {
+        encounter.forgetMotion()
+        memory = memory.copy(skill = SkillMemory(), note = "动作已忘记，进食和回访记录仍在。")
+    }
     private var modeOn = false
     private var hasPose = false
     fun sense(p: Posture?, dt: Float, enabled: Boolean) {
@@ -40,6 +44,8 @@ class LifeUseCase(initial: Memory) {
     var vy = 0f
         private set
     private var vz = 0f
+    private var bank = 0f
+    val tilt get() = (bank + encounter.tilt).coerceIn(-26f, 26f)
     var food: Reef? = null
         private set
     private var visiting: Reef? = null
@@ -68,14 +74,14 @@ class LifeUseCase(initial: Memory) {
         Motion.HIDE -> 8f
         else -> 3.65f + 6f * abs(vx) + 1.5f * (1f - appetite)
     }
-    fun snapshot(now: Long) = memory.copy(saved = now, fullness = appetite, fatigue = tired)
+    fun snapshot(now: Long) = memory.copy(saved = now, fullness = appetite, fatigue = tired, skill = encounter.skill)
     fun resume(now: Long) {
         val updated = memory.resume(now)
         appetite = updated.fullness
         tired = updated.fatigue
         memory = updated
     }
-    fun pause(now: Long) { memory = snapshot(now) }
+    fun pause(now: Long) { sense(null, 0f, false); memory = snapshot(now) }
 
     fun offer(reef: Reef): Boolean {
         message = when {
@@ -123,7 +129,11 @@ class LifeUseCase(initial: Memory) {
         appetite = max(0f, appetite - h * (.034f + abs(vx) * .028f))
         tired = (tired + h * (if (sleeping) -.13f else .014f + abs(vx) * .025f)).coerceIn(0f, 1f)
         if (sleeping && tired <= .06f) sleeping = false
-        if (tired >= 1f && food == null && visiting == null) sleeping = true
+        if (tired >= 1f && food == null) {
+            sleeping = true
+            visiting = null
+            staying = 0f
+        }
         if (food == null && visiting == null && time >= nextReturn && appetite < .79f &&
             !sleeping && time >= frightenedUntil && time - touched > 2f) {
             visiting = memory.favorite
@@ -143,11 +153,13 @@ class LifeUseCase(initial: Memory) {
             else -> Motion.CRUISE
         }
 
+        if (motion != Motion.TURN) staying = 0f
         val reef = food ?: visiting
         val side = reef?.sign ?: 0
         val tx: Float
         val ty: Float
         val tz: Float
+        var freeBank = 0f
         when (motion) {
             Motion.RESPOND -> {
                 if (encounter.reply == Reply.STARTLE || encounter.reply == Reply.BACK) {
@@ -167,15 +179,19 @@ class LifeUseCase(initial: Memory) {
             Motion.REST -> { tx = .12f * (memory.favorite?.sign ?: 0); ty = -.118f; tz = .01f }
             else -> {
                 val u = time * (.61f + .05f * sin(phase)) + phase
-                tx = .158f * sin(u) + .045f * sin(u * .47f)
-                ty = .043f + .045f * cos(1.58f * u) + .023f * sin(u * .36f)
-                tz = .04f + .074f * sin(.72f * u) + .031f * memory.trust
+                val drift = encounter.model.freeSwim(x, y - .043f, z - .04f, vx, vy, vz)
+                tx = .158f * sin(u) + .045f * sin(u * .47f) + .062f * drift[0]
+                ty = (.043f + .045f * cos(1.58f * u) + .023f * sin(u * .36f) + .066f * drift[1])
+                    .coerceIn(-.105f, .128f)
+                tz = .04f + .074f * sin(.72f * u) + .031f * memory.trust + .046f * drift[3]
+                freeBank = 18f * drift[2]
             }
         }
+        bank += (freeBank - bank) * (1f - exp(-5f*h))
         // Near-critical damping gives the animal inertia without teleporting on reversal.
         val speed = when (motion) {
             Motion.HIDE -> 6.8f
-            Motion.RESPOND -> if (encounter.reply == Reply.STARTLE) 7.8f else 4.2f
+            Motion.RESPOND -> if (encounter.reply == Reply.STARTLE) 7.8f else 4.2f + 2f * min(1f, encounter.samples / 48f)
             Motion.REST -> 1.65f
             Motion.HUNT -> 3.45f
             else -> 2.75f

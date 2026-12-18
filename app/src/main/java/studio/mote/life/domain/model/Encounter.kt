@@ -11,11 +11,19 @@ data class Posture(
 
 enum class Reply(val label: String) {
     NONE(""), APPROACH("靠近你"), MIRROR("跟你歪头"), HAND("跟着你的手"),
-    BACK("让开一点"), STARTLE("缩进深处")
+    BACK("让开一点"), STARTLE("缩进深处"), CONTINUE("接着游")
 }
 
 /** A fast reflex sits above slower social responses. Silence never counts as rejection. */
-class Encounter {
+class Encounter(initial: SkillMemory = SkillMemory()) {
+    internal val model = MotionLearner(initial)
+    val skill get() = model.snapshot()
+    val samples get() = model.samples
+    fun forgetMotion() = model.forget()
+    private var startX = 0f
+    private var startY = 0f
+    private var wasHand = false
+    private var retreatDistance = 0f
     var reply = Reply.NONE
         private set
     var tilt = 0f
@@ -42,7 +50,13 @@ class Encounter {
         if (p == null || p.range !in .1f..10f || !p.roll.isFinite() ||
             !p.facing.isFinite() || !p.lateral.isFinite() || !p.height.isFinite() ||
             p.palmX?.isFinite() == false || !p.palmY.isFinite() ||
-            seconds !in .00001f..0.25f) {
+            seconds !in .00001f..0.08f) {
+            model.release()
+            wasHand = false
+            retreatDistance = 0f
+            x = 0f
+            y = 0f
+            depth = 0f
             reply = Reply.NONE
             interaction = 0f
             baseline = 0f
@@ -55,6 +69,14 @@ class Encounter {
             return
         }
         if (baseline == 0f || abs(range-p.range) > .85f) {
+            model.release()
+            startX = p.lateral
+            startY = p.height
+            wasHand = false
+            retreatDistance = 0f
+            reply = Reply.NONE
+            pause = 0f
+            rest = 0f
             interaction = 0f
             baseline = p.range
             range = p.range
@@ -69,19 +91,27 @@ class Encounter {
         rest = (rest - seconds).coerceAtLeast(0f)
         val looking = p.facing > .82f
         val mirroring = looking && abs(p.roll) > (if (reply == Reply.MIRROR) 6f else 11f)
-        val inviting = looking && (p.palmX != null || mirroring || baseline - range > .09f || range < 1.04f)
+        val shifted = abs(p.lateral - startX) > .08f || abs(p.height - startY) > .08f
+        val inviting = looking && (p.palmX != null || mirroring || shifted || baseline - range > .09f || range < 1.04f)
         dwell = if (inviting) dwell + seconds else 0f
         if (speed > .84f + trust * .36f && looking) pause = 1.9f
         // Withdrawing just as the ray comes close shortens its next approach.
-        val pullingBack = looking && speed < -.35f && engaged > .3f && engaged < 3.8f
+        retreatDistance = if (looking && engaged > .3f && speed < -.20f)
+            retreatDistance - speed * seconds else 0f
+        val pullingBack = retreatDistance > .06f && speed < -.35f && engaged < 3.8f
         if (pullingBack) {
             learning = -.07f
             rest = 2.6f
         }
+        // A valid head pose and facing the animal remain necessary throughout a continuation.
+        val released = (wasHand && p.palmX == null) || !inviting || model.extending
+        wasHand = p.palmX != null
         reply = when {
             pause > 0f -> Reply.STARTLE
             p.range < .58f || rest > 0f -> Reply.BACK
-            !looking || !inviting || dwell < .28f -> Reply.NONE
+            !looking -> Reply.NONE
+            released && p.palmX == null && !mirroring && model.extend(seconds) -> Reply.CONTINUE
+            !inviting || dwell < .28f -> Reply.NONE
             p.palmX != null -> Reply.HAND
             mirroring -> Reply.MIRROR
             else -> Reply.APPROACH
@@ -94,11 +124,17 @@ class Encounter {
             learning = .04f
         }
         if (!inviting) rewarded = false
-        if (engaged > 6f) rest = 2.1f
-        val hand = reply == Reply.HAND
-        tilt += ((if (reply == Reply.MIRROR) -p.roll.coerceIn(-26f, 26f) else 0f) - tilt) * k * .48f
-        x += (((if (hand) p.palmX!! else p.lateral * .45f).coerceIn(-.235f, .235f)) - x) * k
-        y += ((if (hand) p.palmY else p.height * .32f).coerceIn(-.09f,.104f) - y) * k
-        depth = (.12f + trust * .085f).coerceAtMost((range - .56f).coerceAtLeast(0f))
+        if (social) {
+            val hand = p.palmX != null
+            model.observe(hand, p.palmX ?: (p.lateral * .45f), if (hand) p.palmY else p.height * .32f,
+                -p.roll, baseline - range, seconds)
+        } else if (reply != Reply.CONTINUE) model.release()
+        if (engaged > 6f && !model.moving) rest = 2.1f
+        val goal = model.target
+        tilt += (goal[2] * MotionLearner.ROLL - tilt) * k * .48f
+        x += (goal[0] * MotionLearner.WIDTH - x) * k
+        y += ((goal[1] * MotionLearner.HEIGHT).coerceAtLeast(-.09f) - y) * k
+        val reach = (.12f + trust * .085f + .052f * goal[3]).coerceAtMost(.205f)
+        depth = reach.coerceAtMost((p.range - .56f).coerceAtLeast(0f))
     }
 }

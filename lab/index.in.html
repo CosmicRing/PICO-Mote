@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>偏心 · Mote　实时动作学习</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#031328;color:#f5f8fd;font:16px/1.6 "Microsoft YaHei",system-ui,sans-serif}button,input{font:inherit;cursor:pointer}button:focus-visible,input:focus-visible{outline:3px solid #ffd084;outline-offset:3px}
+main{width:min(1200px,94vw);margin:0 auto 24px}
+header,.row, .player,footer{display:flex;align-items:center;justify-content:space-between;gap:14px}
+header{padding:23px 0 21px}header div{display:flex;align-items:center;gap:15px}
+h1{font:900 34px/1.35 "Noto Serif SC","STSong",serif;margin:0}header em{font:600 16px "Segoe UI",sans-serif;letter-spacing:6px;color:#ffdb8a}
+header span{color:#a7c6d7;font-size:14px}
+.frame{border-radius:26px;overflow:hidden;background:#0a213c;border:1px solid #22455c}
+.sea{position:relative;isolation:isolate;background:radial-gradient(ellipse at 61% -8%,#2eaaae 0,#145586 31%,transparent 66%),radial-gradient(ellipse at 20% 35%,#134c83,#081831 83%);height:clamp(355px,54vh,560px);overflow:hidden}
+.sea:before{position:absolute;inset:0;content:"";background:linear-gradient(114deg, transparent 29%,#8ffbff0d 33%,transparent 34%,transparent 41%,#adfffb18 47%,transparent 48%,#bcfdff06 54%,#88f6fb16 56%,transparent 58%,transparent 66%,#73e7ec16 68%,transparent 72%)}
+#dust,canvas,#glow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#glow{background:radial-gradient(ellipse at 50% 50%, #79fffa30 0%,transparent 43%)}#dust b{display:block;position:absolute;background:#b7fffb;border-radius:50%;box-shadow:0 0 10px #8ffbff}
+.sea .flag{position:absolute;top:24px;left:30px;display:flex;gap:10px;align-items:center;color:#f4faff;font-size:14px;letter-spacing:1px}
+.dot{display:inline-block;width:7px;height:7px;background:#ffdf8b;box-shadow:0 0 14px #ffcc5d;border-radius:50%}
+#response{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);font-size:24px;font-weight:600;text-shadow:0 2px 10px #061738;white-space:nowrap}
+#measure{position:absolute;right:28px;top:22px;font-variant-numeric:tabular-nums;font-size:15px;color:#c5f4fa}
+#hand{position:absolute;top:0;left:0;width:50px;height:50px;border-radius:100%;box-shadow:0 0 25px #fff0ac69,inset 0 0 20px #fff1a636;transform:translate(-50%,-50%);border:2px solid #efab38;outline:1px solid #fff8cc;background:radial-gradient(circle,#f8b441 0 8%,#ffebaf 9% 11%,transparent 13%)}
+.frame{background:#0c2540}.sea{height:clamp(360px,55vh,610px);touch-action:none;cursor:crosshair;user-select:none;-webkit-user-select:none}
+#hand{height:24px;width:24px;pointer-events:none}
+#response{font-size:20px;text-align:center;bottom:5%;pointer-events:none}
+#response em{display:block;font:normal 14px/1.9 "Microsoft YaHei",sans-serif;color:#c9e6f4}
+#sorry{position:absolute;top:34%;padding:0 12%;text-align:center}
+.player{padding:20px 27px;gap:32px;background:#0c2642;border-top:1px solid #234963;flex-wrap:wrap}
+label{display:flex;gap:15px;align-items:center;flex:1;white-space:nowrap;color:#d2ebf5}
+output{font-variant-numeric:tabular-nums;font-size:15px;color:#a8f5e3;min-width:65px;text-align:right}
+button{border:1px solid #417088;background:#103754;color:#e8f7ff;border-radius:16px;padding:9px 18px}button:hover{background:#18506c}#clear{background:none;border:0;font-size:14px;color:#b3c7d7;padding:9px}
+#clear:hover{text-decoration:underline}#probe{color:#063449;background:#a2efdf;border:0;font-weight:600}button:disabled{cursor:default;opacity:.6}
+input{margin:0;flex:1;accent-color:#83eddd;min-width:65px}
+.notes{display:grid;grid-template-columns:1fr 1fr;gap:32px;padding:23px 3px 20px}
+.notes p{font-size:15px;line-height:1.85;color:#c2d8e8;margin:9px 0 0}
+h2{font-size:19px;margin:0;color:#f5fafc}
+select{background:#0c2540;color:#def9fc;border:1px solid #48768a;padding:8px 10px;border-radius:13px;font:inherit;cursor:pointer}.test{display:flex;flex-direction:column;gap:9px}
+.tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#result{font-size:15px;color:#ffe1a8}
+#legend{font-size:13px;color:#b4cfe2}
+#plot{width:100%;height:80px;display:block;border-radius:12px;background:#091f37}
+#ink{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden}
+#ink polyline,#plot polyline{stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke;fill:none}
+footer{border-top:1px solid #173852;padding-top:14px;color:#9abbd3;font-size:13px;flex-wrap:wrap}footer span{color:#aeeadf}
+@media(max-width:880px){.notes{grid-template-columns:1fr;gap:18px;padding:18px 4px}.player{padding:13px 18px;gap:10px;display:grid;grid-template-columns:1fr}.player label{font-size:14px}#reset{justify-self:end;padding:4px 12px;font-size:13px}#response{font-size:17px}#response em{font-size:13px}header{padding:15px 0}.sea .flag{top:16px;left:15px;font-size:12px}#measure{top:15px;right:15px;font-size:12px}h1{font-size:27px}header em{font-size:13px;letter-spacing:3px}header span{font-size:12px}#result{font-size:14px}header div{gap:9px}.frame{border-radius:18px}.sea{height:clamp(310px,46vh,465px)}}
+</style>
+<main>
+<header><div><h1>偏心</h1><em>MOTE</em></div><span>实时动作学习　／　1.2</span></header>
+<div class="frame">
+<div class="sea" id="surface"><div id="dust"></div><div id="glow"></div>
+<canvas id="sea" aria-label="实时学习中的小鳐"></canvas>
+<svg id="ink"><polyline id="trail" stroke="#ffde98" opacity=".72"/></svg>
+<div id="hand" hidden></div>
+<div class="flag"><i class="dot"></i><span id="scene">等待示范</span></div><span id="measure">已学习 0 次</span>
+<div id="response"><span id="action">自在巡游</span><em id="hint">按住水面画圈，松手看它接着游</em></div>
+<div id="sorry" hidden>浏览器未能开启三维渲染，请换用支持 WebGL 的浏览器。</div></div>
+<div class="player">
+<label>距离<input id="range" aria-label="距离" type="range" min="48" max="185" value="136"><output id="meters">1.36 m</output></label>
+<label>歪头<input id="tilt" aria-label="歪头" type="range" min="-28" max="28" value="0"><output id="degrees">0°</output></label>
+<button id="reset">姿态回正</button>
+</div>
+</div>
+<div class="notes">
+<div><h2>把一个动作教给它</h2>
+<p>按住鼠标或用手指慢慢画圈，连续画几次，在移动中松开。试试反方向，或教它一条波浪线。它根据你的下一步修正预测，每次有效修正都计入上方数字。</p>
+<p>点「对比游法」，看它独自巡游时的变化。也可以选「相同手势」，看它怎样回应同一次水平移动。对比采用独立副本，不会改变已学动作。</p></div>
+<div class="test"><div class="tools"><select id="testmode" aria-label="对照条件"><option value="alone">自由巡游</option><option value="hand">相同手势</option></select><button id="probe">对比游法</button><span id="result" role="status">试试教它</span></div>
+<svg id="plot" viewBox="0 0 500 96" preserveAspectRatio="none" aria-label="初见和当前记忆下的游动位置对比">
+<path d="M12 48H488" stroke="#739ab4" stroke-dasharray="4 6" opacity=".6"/>
+<polyline id="blank" stroke="#fff0ae" stroke-dasharray="6 4"/><polyline id="trained" stroke="#77f5db"/></svg>
+<div id="legend"><span style="color:#fff0ae">┄ 初见</span>　<span style="color:#77f5db">━ 现在</span>　<span id="axis">横轴为时间，自动展示差别最大的方向</span></div>
+</div></div>
+<footer><div>与 PICO 版共用行为代码。模拟手掌与头部输入，不调用相机。<span id="store">学习结果保存在此浏览器。</span></div><button id="clear">忘记动作</button></footer>
+</main>
+<script>__KOTLIN__</script>
+<script>
+'use strict'
+const asset="__MODEL__"
+__RENDER__
+__TEACH__
+</script>
+</html>

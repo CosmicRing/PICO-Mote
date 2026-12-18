@@ -54,7 +54,7 @@ fun HabitatScreen(journal: Boolean = false) {
     val nav = LocalSpatialNavigator.current
     if (journal) {
         val state by model.state.collectAsStateWithLifecycle()
-        Journal(state)
+        Journal(state) { model.onEvent(HabitatEvent.ForgetMotion) }
     } else {
         Lagoon(model) { nav.openWindowContainer(id = JOURNAL, tag = "notes") }
     }

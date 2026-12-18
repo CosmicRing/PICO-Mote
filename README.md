@@ -2,9 +2,19 @@
 
 ![偏心，小鳐会游回你经常投喂的地方](docs/poster-wide.jpg)
 
-在房间里养一只小鳐。第一次见面，它随意巡游。在左礁喂它两次，再把手放下。过一会儿，那里已经没有食物，它却会游回去，停一下。
+在房间里养一只小鳐。伸出手，教它一个你喜欢的弧线。等你放下手，它连独自巡游时的转弯都会有点像你。
+
+它也会记住吃饭的地方。在左礁喂它两次，再把手放下。过一会儿，那里已经没有食物，它却会游回去，停一下。
 
 你可以试着改变它的习惯。继续在右边喂，它会先犹豫，慢慢偏向右边。打开「观察手记」，能看到实际吃下的餐数、回访次数和最近发生的事。
+
+## 先教它游一圈
+
+1. 固定水域，打开「动作感应」。面向小鳐，等它从进食或小憩中醒来。伸出一只手掌，在舒适的范围内朝同一方向慢慢画圈约十秒。一只手就够了。
+2. 趁手还在动时收手，保持面向它。它有时会短暂「接着游」。退出感应，让它自己游一会儿。再试着教反方向的圈、斜线或波浪。
+3. 打开「观察手记」。出现「动作学习」后，数字表示累计有效参数更新次数。点「忘记动作」，再点「确认忘记」可单独清除游法，餐数、回访和信任仍在。
+
+**没有头显时**　[本地动作实验](lab/README.md)用鼠标或触屏模拟手掌，运行同一份 Kotlin 学习与游动代码。点「对比游法」可以对照初次见面和当前记忆。网页和头显各自在本地保存，互不同步。
 
 ## 一分钟相处
 
@@ -26,13 +36,19 @@
 | 头向肩侧轻倾或持续伸掌 | 有效追踪时，它会跟着侧倾或游向手掌。持续互动略微增加信任。 |
 | 在它靠近时面向它迅速后撤 | 它暂停接近，并更新下一次的接近距离。转头、沉默或短暂挥手都不会被当作负面反馈。 |
 
-**边界**　版本 1.1 使用本机运动规则和带遗忘的记忆。它能对相对动作作出回应，无法据此确定人的情绪。设备追踪范围以外的人、全身姿态和房间里的物体不在感知范围内。移动水域也会改变相对距离。模拟器已验证头显相对移动，真机歪头、手掌跟随和不同光线条件仍需验证。
+## 哪部分是学出来的
 
-**数据**　默认共享空间支持点按、投喂和手记。显式开启 Mixed Stage 后，才启动系统的头显与手部追踪接口。暂停或离开时停止追踪。应用不读取原始摄像头画面、眼动或麦克风，不保存位姿轨迹。它在应用本地保存出生与存档时间、两侧餐数、回访数、偏好、饱腹、疲劳、信任和最近一条事件。无需账号、推理服务或联网。
+- **边看边学**　小鳐根据当前横向位置、高度、头部侧倾、相对距离及其变化速度，预测接下来 300 毫秒的位移。等到实际动作出现，再用误差修正预测。有效互动期间以 20 Hz 重采样，手掌和单独头部动作各有一组参数。静止和微小抖动会被过滤。
+- **边游边用**　归一化最小均方算法（NLMS）持续更新 64 个权重。预测会改变跟随路径、深度和倾斜。动作足够明显且人仍面向水域时，它可以在收手后续游最多约 0.9 秒。自主巡游也读取这些参数，但它自己的动作不会成为训练样本。
+- **保留本能**　觅食、睡眠、避让、游动惯性和双翼节奏仍由规则和运动方程控制。这个小模型能学局部方向和转弯习惯，无法复刻任意长的完整舞蹈，也无法据此确定人的情绪。设备追踪范围以外的人、全身姿态和房间物体不在感知范围内。
+
+**可复现实验**　在 [AdaptiveSwimTest](app/src/test/java/studio/mote/life/ui/habitat/AdaptiveSwimTest.kt) 中，两只小鳐各接受 14 秒方向相反的椭圆示范。存档再读回，输入同样的水平扫动，在 30、60、72、90 Hz 的合成输入下，两条游路的最大高度差均在 4.2 至 4.4 厘米之间。另一次测试中，只保留两组学到的参数，其他初始条件相同，10 秒自主巡游的最大高度差约为 2.7 厘米。以上是程序内位移，真机手掌、歪头和不同光线条件仍待验证。
+
+**数据**　默认共享空间支持点按、投喂和手记。显式开启 Mixed Stage 后，才启动系统的头显与手部追踪接口。暂停或离开时停止追踪。应用不读取原始摄像头画面、眼动或麦克风，不保存位姿轨迹。它在应用本地保存出生与存档时间、两侧餐数、回访数、偏好、饱腹、疲劳、信任、最近一条事件、动作模型权重和更新次数。无需账号、推理服务或联网。
 
 ## 运行与构建
 
-面向 PICO OS 6 的 Android Spatial 应用。包名 `studio.mote.life`，版本 `1.1`，版本号 `2`。使用 PICO Spatial SDK BOM 6.1.9、Kotlin 2.1.20、SpatialUI 和 Android API 35，目标 ABI 为 arm64-v8a。已在 PICO Emulator 6.1.0 跑通。普通 Android 模拟器缺少所需的空间运行环境。
+面向 PICO OS 6 的 Android Spatial 应用。包名 `studio.mote.life`，版本 `1.2`，版本号 `3`。使用 PICO Spatial SDK BOM 6.1.9、Kotlin 2.1.20、SpatialUI 和 Android API 35，目标 ABI 为 arm64-v8a。已在 PICO Emulator 6.1.0 跑通。普通 Android 模拟器缺少所需的空间运行环境。
 
 安装 JDK 21 与 Android SDK Platform 35，配置 `JAVA_HOME`、`ANDROID_HOME`，或在本机 `local.properties` 中设置 Android SDK 路径。首次构建需要访问 Google Maven、Maven Central 和项目声明的 Volcengine 仓库。用 Android Studio 打开仓库根目录后先执行 **Sync Project with Gradle Files**。
 
@@ -64,6 +80,7 @@ pico-cli app launch -d $serial studio.mote.life --activity .platform.LaunchActiv
 | 偏好阈值、存档、离线恢复 | [Life.kt](app/src/main/java/studio/mote/life/domain/model/Life.kt) 和 [data/repository](app/src/main/java/studio/mote/life/data/repository) |
 | 追踪生命周期与局部坐标转换 | [Room.kt](app/src/main/java/studio/mote/life/ui/habitat/components/Room.kt) |
 | 靠近、回避、歪头与伸掌的判断 | [Encounter.kt](app/src/main/java/studio/mote/life/domain/model/Encounter.kt) |
+| 在线预测、学习、校验和读档 | [MotionLearner.kt](app/src/main/java/studio/mote/life/domain/model/MotionLearner.kt) 和 [SkillMemory.kt](app/src/main/java/studio/mote/life/domain/model/SkillMemory.kt) |
 | 空间实体、碰撞、动作与逐帧更新 | [Lagoon.kt](app/src/main/java/studio/mote/life/ui/habitat/components/Lagoon.kt) |
 | 单元测试 | [app/src/test](app/src/test) |
 
@@ -71,6 +88,7 @@ pico-cli app launch -d $serial studio.mote.life --activity .platform.LaunchActiv
 
 ## 版本记录与创作工具
 
+- **1.2** 实时学习动作，支持收手后续游、自由巡游迁移、单独忘记动作及离线对照实验。兼容已有餐数与回访记录。
 - **1.1** 增加可退出的动作感应，按相对距离、速度、侧倾和手掌位置回应，沿用原有存档。
 - **1.0** 实现自主巡游、觅食、可逆的地点偏好、本地记忆和独立观察手记。
 

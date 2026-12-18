@@ -15,7 +15,8 @@ enum class Motion(val words: String) {
 data class Memory(
     val born: Long, val saved: Long = born, val left: Int = 0, val right: Int = 0,
     val returns: Int = 0, val trace: Float = 0f, val fullness: Float = .16f,
-    val fatigue: Float = 0f, val trust: Float = .25f, val note: String = "今天第一次见面。"
+    val fatigue: Float = 0f, val trust: Float = .25f, val note: String = "今天第一次见面。",
+    val skill: SkillMemory = SkillMemory()
 ) {
     val favorite: Reef? get() = when {
         abs(trace) < 1.55f -> null

@@ -53,6 +53,7 @@ private class Swimming(body: Entity, private val grain: Entity) {
     private val heart = body.findEntity("Heart")?.pose
     private val tail = body.findEntity("Tail")?.pose
     private var phase = 0f
+    private var tailPhase = 0f
     private var visible = false
     private var blink = 1f
     private var report = -30f
@@ -65,18 +66,19 @@ private class Swimming(body: Entity, private val grain: Entity) {
     fun draw(life: LifeUseCase, dt: Float) {
         val t = life.time
         phase = (phase + dt * life.wingRate) % 6.2831855f
+        tailPhase = (tailPhase + dt * life.wingRate * .72f) % 6.2831855f
         val rest = life.motion == Motion.REST
         val hide = life.motion == Motion.HIDE || life.encounter.reply == Reply.STARTLE
         val breath = sin(phase * .5f)
         val beat = sin(phase) * (if (rest) 4f else 15f) + if (hide) -29f else 0f
         val pulse = 1f + .085f * sin(phase * 1.5f) + if (life.motion == Motion.EAT) .13f else 0f
-        val bank = life.vx * -30f + life.encounter.tilt
+        val bank = life.vx * -30f + life.tilt
         pose.setPosition(Vector3(life.x, life.y + .005f * breath, life.z))
         pose.setEulerAngles(EulerAngles(-life.vy * 34f + 3f * breath, life.vx * 93f, bank))
         pose.setScaleVector(Vector3(1f, 1f + .026f * breath, 1f))
         wingL?.setEulerAngles(EulerAngles(0f, 0f, -beat))
         wingR?.setEulerAngles(EulerAngles(0f, 0f, beat))
-        tail?.setEulerAngles(EulerAngles(6f * sin(phase - .8f), 21f * cos(phase * .72f), -bank))
+        tail?.setEulerAngles(EulerAngles(6f * sin(phase - .8f), 21f * cos(tailPhase), -bank))
         heart?.setScaleVector(Vector3(pulse, pulse, pulse))
         val open = if (rest) .065f else (abs(t % 4.13f - 3.8f) * 10f).coerceIn(.07f, 1f)
         if (blink != open) {
@@ -97,7 +99,7 @@ private class Swimming(body: Entity, private val grain: Entity) {
         }
         if (t - report >= 30f) {
             report = t
-            Log.i("Mote", "scene t=$t state=${life.motion} meals=${life.memory.left}+${life.memory.right} returns=${life.memory.returns}")
+            Log.i("Mote", "scene t=$t state=${life.motion} meals=${life.memory.left}+${life.memory.right} returns=${life.memory.returns} samples=${life.encounter.samples}")
         }
     }
 }
@@ -149,7 +151,7 @@ fun Lagoon(model: HabitatViewModel, open: () -> Unit) {
                     reef.pose.setEulerAngles(EulerAngles(0f, -side.sign * 18f, 0f))
                 }
                 resources.frames = content.subscribe(SceneEvents.Update::class.java) { event ->
-                    val dt = event.deltaTime.coerceIn(0f, .12f)
+                    val dt = event.deltaTime.takeIf { it.isFinite() }?.coerceIn(0f, .12f) ?: 0f
                     model.advance(dt, Room.read(origin), Room.open)
                     swim.draw(model.life, dt)
                 }
